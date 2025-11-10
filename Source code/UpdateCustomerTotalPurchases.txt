@@ -1,0 +1,25 @@
+trigger UpdateCustomerTotalPurchases on HandsMen_Order__c (after insert, after update) {
+    Map<Id, Integer> customerCounts = new Map<Id, Integer>();
+
+    for (HandsMen_Order__c order : Trigger.new) {
+        if (order.Status__c == 'Confirmed' && order.Customer__c != null) {
+            if (!customerCounts.containsKey(order.Customer__c)) {
+                customerCounts.put(order.Customer__c, 0);
+            }
+            customerCounts.put(order.Customer__c, customerCounts.get(order.Customer__c) + 1);
+        }
+    }
+
+    if (customerCounts.isEmpty()) return;
+
+    List<HandsMen_Customer__c> customersToUpdate = new List<HandsMen_Customer__c>(
+        [SELECT Id, Total_Purchases__c FROM HandsMen_Customer__c WHERE Id IN :customerCounts.keySet()]
+    );
+
+    for (HandsMen_Customer__c customer : customersToUpdate) {
+        Integer existingCount = customer.Total_Purchases__c != null ? Integer.valueOf(customer.Total_Purchases__c) : 0;
+        customer.Total_Purchases__c = existingCount + customerCounts.get(customer.Id);
+    }
+
+    update customersToUpdate;
+}
